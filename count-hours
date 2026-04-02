@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+import subprocess, sys, argparse
+from datetime import datetime
+
+parser = argparse.ArgumentParser(description='Estimate hours worked in a git repo')
+parser.add_argument('--author', required=True, help='Git author name')
+parser.add_argument('--gap', type=int, default=60, help='Session gap in minutes (default: 60)')
+args = parser.parse_args()
+
+log = subprocess.check_output([
+    'git', 'log', '--author=' + args.author,
+    '--format=%ad', '--date=format:%Y-%m-%d %H:%M:%S'
+]).decode().strip().split('\n')
+
+if not log or log == ['']:
+    print('No commits found for', args.author)
+    sys.exit()
+
+times = sorted([datetime.strptime(t, '%Y-%m-%d %H:%M:%S') for t in log])
+GAP = args.gap
+
+total = 0
+for i in range(1, len(times)):
+    diff = (times[i] - times[i-1]).seconds / 60
+    if diff < GAP:
+        total += diff
+
+total += 60 * (1 + sum(
+    1 for i in range(1, len(times))
+    if (times[i] - times[i-1]).seconds / 60 >= GAP
+))
+
+print(f'Author:         {args.author}')
+print(f'Commits:        {len(times)}')
+print(f'Estimated time: {total/60:.1f} hours ({total:.0f} minutes)')
+print(f'First commit:   {times[0].date()}')
+print(f'Last commit:    {times[-1].date()}')
